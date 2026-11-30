@@ -5,11 +5,30 @@
 [![crates.io](https://img.shields.io/crates/v/keyring.svg)](https://crates.io/crates/keyring)
 [![docs.rs](https://docs.rs/keyring/badge.svg)](https://docs.rs/keyring)
 
-This crate provides a simple wrapper library for the [Rust keyring ecosystem](https://github.com/open-source-cooperative/keyring-rs/wiki/Keyring). If you link to this library with the default (`v1`) feature, it gives your application the ability to set, get, and delete both plain-text and binary secrets in the native secure stores on Mac, Windows, and \*nix operating systems, using exactly the same API as the original “v1” version of this crate did.
+This crate provides client applications with easy access to the [Rust keyring ecosystem](https://github.com/open-source-cooperative/keyring-rs/wiki/Keyring).
 
-This crate also provides well-maintained and comprehensive sample Rust code for developers who are looking to use the full power of the Keyring ecosystem in their projects. This sample code is kept in the `cli` module wrapped by the `cli` feature and is used in a number of demonstration applications, described below.
+## Usage
 
-Developers who build applications that use the full power of the [Keyring ecosystem](https://github.com/open-source-cooperative/keyring-rs/wiki/Keyring) should not link directly against this crate using the `cli` feature, because that will bring with it a host of credential stores (and other libraries) they don’t need. Instead, developers should take dependencies on the [keyring-core crate](https://crates.io/crates/keyring-core) and the specific credential stores they want to use. They can then copy any of the code in the `cli` module of this crate that they they find useful to instantiate and access the desired credential stores.
+Detailed usage information—well worth your time—may be found in [this document](https://github.com/open-source-cooperative/keyring-rs/wiki/Keyring-Crate). The super-short version is:
+
+- Specify this crate as a dependency.
+- Either specify the `legacy` feature by itself, or specify features corresponding to the specific credential stores you want to use.
+- If you specify the `legacy` feature, write your code as in the `legacy` or `set-or-clear-three` examples (which assume the default credential store is already chosen).
+- If you specify specific credential store features, write your code as in the `unit-test` or `keyring-cli` examples (which choose the default credential store at startup).
+
+## Features
+
+This crate has many features, none of which are selected by default. Complete documentation of these features may be found in [this document](https://github.com/open-source-cooperative/keyring-rs/wiki/Keyring-Crate). The super-short version is:
+
+- The `legacy` feature automatically selects and instantiates a credential store for you. It only works on Mac, Win, and *nix variants where you can access the Secret Service.
+- The `all_stores` feature makes every credential store available. You will have to pick the one you want to use as the default.
+- All the other features enable specific credential stores. Pick the ones you want available, and then select one at runtime to use as the default.
+
+## Upgrading from prior versions
+
+Clients who relied on the (default) behavior of prior versions to select their default credential store automagically will now have to specify the `legacy` feature explicitly in their `keyring` dependency. (This includes clients who specified the `v1` feature explicitly; that feature is now called `legacy`.)
+
+Clients who were using the `cli` feature in version 4 should change that feature to be called `all_stores` or (better) explicitly specify the credential store features they want. These clients will have to update the code they use to load those credential stores, as the names and structure of the instantiation code has changed. See [this document](https://github.com/open-source-cooperative/keyring-rs/wiki/Keyring-Crate) for complete details and instructions.
 
 ## History
 
@@ -43,30 +62,30 @@ There is a [Tauri 2.0](https://tauri.app/) cross-platform GUI for Keyring in [th
 
 ## Example Applications
 
-In addition to the `keyring-cli` example described above, there are some other useful example applications in this crate.
+In addition to the `keyring-cli` and `legacy` examples mentioned above, there are some other useful example applications in this crate.
 
 ### Unit Test
 
-This app, which is available on all platforms that can run command-line apps, will run unit tests against all the credential stores available on that platform. It’s invoked with no arguments. Developers that contribute credential store modules to this crate (see [below](#credential-stores-wanted)) should be sure to run these unit tests against their store once they’ve integrated it.
+This app, which is available on all platforms that can run command-line apps, will run unit tests against all the credential stores available on that platform. Developers that contribute credential store modules to this crate (see [below](#credential-stores-wanted)) should be sure to run these unit tests against their store once they’ve integrated it.
 
 ### Leak Test
 
-This is another example that developers should use to test their credential store implementations. It makes sure that none of the secret data that is being transferred to and from the credential store leaks into heap in dropped data. Read the shell scripts for info about how to use it, and try it with the `keyring-core::sample` store to see what it looks like when secrets do leak.
+This is another example that developers should use to test their credential store implementations. It makes sure that none of the secret data that is being transferred to and from the credential store leaks into the heap via dropped data. Read the shell scripts for info about how to use it, and try it with the `keyring-core::sample` store to see what it looks like when secrets do leak.
 
 ### Set or Clear Three
 
-Almost all the OS platforms that provide native secure stores provide native viewers for seeing the credentials in those stores. The little `set-or-clear-three` example creates or deletes three sample applications using the keyring. Users can then look at the native viewers to see how those credentials appear (and disappear), and how they can be manipulated in the native tools. This is a great way to understand how the conventions used by the keyring compare to those used by other tools. Invoke it with no arguments to get usage information.
+Mac, Win, and \*nix provide native viewers for seeing the credentials in their native stores. The little `set-or-clear-three` example creates or deletes three sample applications using the keyring. Users can then look at the native viewers to see how those credentials appear (and disappear) in the platform viewers, and how they can be manipulated by those viewers. This is a great way to understand how the conventions used by the keyring compare to those used by other tools. Invoke it with no arguments to get usage information.
 
 ## Credential Stores Wanted!
 
-If you are a credential store module developer, you are strongly encouraged to contribute a connector for your module to the `cli` module in this crate, thus making it available to users (in the test apps) and application developers (via sample code). See the [module documentation](https://docs.rs/keyring/latest/keyring/) for details.
+If you are a credential store module developer, you are strongly encouraged to contribute a connector for your module to this crate, thus making it available to users (in the test apps) and application developers (via sample code). See the docs for the `store` module for details.
 
 ## License
 
 Licensed under either of
 
-* Apache License, Version 2.0, ([LICENSE-APACHE](LICENSE-APACHE) or http://www.apache.org/licenses/LICENSE-2.0)
-* MIT license ([LICENSE-MIT](LICENSE-MIT) or http://opensource.org/licenses/MIT)
+* [Apache License, Version 2.0](http://www.apache.org/licenses/LICENSE-2.0)
+* [MIT license](http://opensource.org/licenses/MIT)
 
 at your option.
 

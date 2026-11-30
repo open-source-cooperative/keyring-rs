@@ -28,11 +28,11 @@ use std::time::Duration;
 
 use zeroize::Zeroize;
 
-use keyring::{release_store, store_info, use_named_store};
-use keyring_core::Entry;
+use keyring::use_known_store_as_default;
+use keyring_core::{Entry, get_default_store, unset_default_store};
 
 fn main() {
-    use_named_store(&get_arg_string(1, "sample")).unwrap();
+    use_known_store_as_default(&get_arg_string(1, "sample")).expect("Couldn't load store");
     println!("Using store: {}", store_info());
     let master = b"s u p e r - d u p e r - p a s s w o r d";
     let mut bytes = [0u8; 20];
@@ -63,7 +63,7 @@ fn main() {
     std::thread::sleep(Duration::from_secs(get_env_int("DELAY_SECS", 7)));
     // don't leave detritus around
     entry.delete_credential().unwrap();
-    release_store();
+    unset_default_store();
     // signal that we're done in the background
     eprintln!("Leak test program is exiting")
 }
@@ -79,4 +79,12 @@ fn get_env_int(name: &str, default: u64) -> u64 {
         .unwrap_or_else(|_| default.to_string())
         .parse()
         .unwrap_or(default)
+}
+
+fn store_info() -> String {
+    if let Some(store) = get_default_store() {
+        format!("{store:?}")
+    } else {
+        "None".to_string()
+    }
 }

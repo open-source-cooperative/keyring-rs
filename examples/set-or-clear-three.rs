@@ -1,16 +1,16 @@
 /*!
-Set or clear three credentials in the "OS-native" store.
+Set or clear three credentials in the "platform-native" store.
 
 Invoke with no arguments for usage information.
 */
 
-use keyring::{release_store, use_native_store};
-use keyring_core::Entry;
 use std::env::args;
 use std::iter::repeat_with;
 
+use keyring::Entry;
+
 const USAGE: &str = "\
-usage: set-or-clear-three [-s] [prefix] operation
+usage: set-or-clear-three [prefix] operation
        where operation is one of: set, clear
 
 This is a very simple utility that allows examining what keyring-created
@@ -23,27 +23,15 @@ If you don't specify a prefix, then the created credentials will have these spec
 - Service: svc3, User: usr3
 
 If you do specify a prefix, then the prefix will be prepended to the service and user names.
-The first two creds will have string passwords; the third will have a random secret.
+The first cred will have a password; the second will have a secret whose contents are a string,
+and the third will have a secret whose contents are random bytes.
 
 If you specify the 'set' (or 's') operation, the credentials will be created.
 If you specify the 'clear' (or 'c') operation, the credentials will be deleted.
-
-The OS-native credential stores are:
-- macOS: the login keychain
-- Windows: the Credential Manager
-- Linux: the kernel keyutils (unless you specify `-s` to choose the Secret Service)
-- FreeBSD and OpenBSD: the Secret Service
-- Other: the sample credential store with a backing file of `keyring-sample-data.ron`
 ";
 
 fn main() {
     let mut args = args().skip(1).collect::<Vec<_>>();
-    let mut not_keyutils = false;
-    if !args.is_empty() && args[0] == "-s" {
-        not_keyutils = true;
-        args.remove(0);
-    }
-    use_native_store(not_keyutils).unwrap();
     let mut pfx = "".to_string();
     if args.len() > 1 {
         pfx = args.remove(0);
@@ -83,5 +71,4 @@ fn main() {
             std::process::exit(1);
         }
     }
-    release_store();
 }
