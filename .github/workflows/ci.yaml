@@ -42,9 +42,6 @@ jobs:
       - name: Build lib
         run: cargo build --lib --all-features --verbose
 
-      - name: Build and run cli
-        run: cargo run --features all_stores --example keyring-cli --verbose -- info
-
       - name: Build all_stores examples
         run: cargo build --features all_stores --example unit-test --verbose
 
@@ -64,6 +61,10 @@ jobs:
       - name: Test lib
         if: matrix.os == 'ubuntu-latest' || matrix.os == 'macos-latest' || matrix.os == 'windows-latest'
         run: cargo test --lib --all-features --verbose
+
+      - name: Build and run cli
+        if: matrix.os == 'ubuntu-latest' || matrix.os == 'macos-latest' || matrix.os == 'windows-latest'
+        run: cargo run --features all_stores --example keyring-cli --verbose -- info
 
       - name: Build iOS
         if: matrix.os == 'macos-latest'
