@@ -39,8 +39,17 @@ jobs:
       - name: Clippy check
         run: cargo clippy --no-deps --all-targets --all-features -- -D warnings
 
-      - name: Build native
-        run: cargo build --all-targets --all-features --verbose
+      - name: Build lib
+        run: cargo build --lib --all-features --verbose
+
+      - name: Build and run cli
+        run: cargo run --features all_stores --example keyring-cli --verbose -- info
+
+      - name: Build all_stores examples
+        run: cargo build --features all_stores --example unit-test --verbose
+
+      - name: Build legacy examples
+        run: cargo build --features legacy --example legacy --example set-or-clear-three --verbose
 
       - name: Install and start gnome-keyring
         if: matrix.os == 'ubuntu-latest'
@@ -52,7 +61,7 @@ jobs:
           # the login password doesn't matter, but the keyring must be unlocked for the tests to work
           gnome-keyring-daemon --components=secrets --daemonize --unlock <<< 'foobar'
 
-      - name: Test native
+      - name: Test lib
         if: matrix.os == 'ubuntu-latest' || matrix.os == 'macos-latest' || matrix.os == 'windows-latest'
         run: cargo test --lib --all-features --verbose
 
