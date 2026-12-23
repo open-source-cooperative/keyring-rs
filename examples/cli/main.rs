@@ -7,9 +7,10 @@ use clap::{Args, Parser};
 use std::collections::HashMap;
 
 use keyring::{
-    internalize, release_store, store_info, use_named_store, use_named_store_with_modifiers,
+    Entry, Error, Result, get_default_store, get_platform_native_known_store_name,
+    unset_default_store, use_known_store_as_default, use_known_store_with_configuration_as_default,
+    use_platform_native_store_as_default,
 };
-use keyring_core::{Entry, Error, Result};
 
 fn main() {
     let args: Cli = Cli::parse();
@@ -81,29 +82,37 @@ fn main() {
             }
         }
     }
-    release_store()
+    unset_default_store();
 }
 
 fn set_store(args: &Cli) {
-    let (name, rest) = args
-        .module
-        .split_once(':')
-        .unwrap_or((args.module.as_str(), ""));
-    if rest.is_empty() {
-        use_named_store(name).unwrap_or_else(|err| {
-            println!("{err}");
-            std::process::exit(1);
-        });
-        println!("Using the {name} credential store");
+    if let Some(module) = args.module.as_ref() {
+        let (name, rest) = module.split_once(':').unwrap_or((module, ""));
+        if rest.is_empty() {
+            use_known_store_as_default(name).unwrap_or_else(|err| {
+                println!("{err}");
+                std::process::exit(1);
+            });
+            println!("Using the {name} credential store");
+        } else {
+            let modifiers = Some(parse_attributes(rest.to_string()));
+            let mods = internalize(modifiers.as_ref());
+            use_known_store_with_configuration_as_default(name, &mods).unwrap_or_else(|err| {
+                println!("{err}");
+                std::process::exit(1);
+            });
+            println!("Using the {name} credential store with the following attributes:");
+            print_attributes(modifiers.as_ref().unwrap());
+        }
     } else {
-        let modifiers = Some(parse_attributes(rest.to_string()));
-        let mods = internalize(modifiers.as_ref());
-        use_named_store_with_modifiers(name, &mods).unwrap_or_else(|err| {
+        use_platform_native_store_as_default().unwrap_or_else(|err| {
             println!("{err}");
             std::process::exit(1);
         });
-        println!("Using the {name} credential store with the following attributes:");
-        print_attributes(modifiers.as_ref().unwrap());
+        println!(
+            "Using the {} credential store",
+            get_platform_native_known_store_name().unwrap()
+        )
     }
 }
 
@@ -111,9 +120,9 @@ fn set_store(args: &Cli) {
 #[clap(author = "github.com/open-source-cooperative/keyring-rs")]
 /// Keyring CLI: A command-line interface to platform secure storage
 pub struct Cli {
-    #[clap(global = true, short, long, value_parser, default_value = "sample")]
-    /// The credential store module to use.
-    pub module: String,
+    #[clap(global = true, short, long, value_parser)]
+    /// The credential store module to use (defaults based on platform and features).
+    pub module: Option<String>,
 
     #[clap(
         global = true,
@@ -412,4 +421,23 @@ fn parse_attributes(input: String) -> HashMap<String, String> {
         attributes.insert(parts[0].to_string(), parts[1].to_string());
     }
     attributes
+}
+
+pub fn internalize(config: Option<&HashMap<String, String>>) -> HashMap<&str, &str> {
+    if let Some(config) = config {
+        config
+            .iter()
+            .map(|(k, v)| (k.as_str(), v.as_str()))
+            .collect()
+    } else {
+        HashMap::new()
+    }
+}
+
+pub fn store_info() -> String {
+    if let Some(store) = get_default_store() {
+        format!("{store:?}")
+    } else {
+        "None".to_string()
+    }
 }

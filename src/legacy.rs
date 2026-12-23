@@ -8,29 +8,24 @@
 //!
 //! * On macOS, the secure credential store is Keychain Services.
 //! * On Windows, the secure credential store is the Windows Credential Manager.
-//! * On *nix operating systems, the secure credential store is the Secret Service.
+//! * On *nix operating systems, the secure credential store is the Secret Service,
+//!   accessed via `zbus`. (This won't work in a sandboxed or mobile environment.)
 //!
-//! Linking your application with this crate using the `v1` feature allows your app
+//! Linking your application with this crate using the `legacy` feature allows your app
 //! to use the exported [Entry] type to set, get, and delete secrets.
-//!
-//! If you need more functionality than provided by this library, you need to store
-//! secrets on other platforms, or you would prefer to use a different credential store,
-//! then don't use this library. Instead, link your application directly with the
-//! [keyring-core](https://crates.io/crates/keyring-core) library and any desired
-//! credential stores. You will find lots of high-quality, maintained sample code for how
-//! to do this in the [cli](super::cli) module, and lots of documentation about how to do
-//! it in the [Keyring
-//! wiki](https://github.com/open-source-cooperative/keyring-rs/wiki/Keyring).
 
+use std::collections::HashMap;
 use std::sync::LazyLock;
 
-pub use keyring_core::{Error, Result};
+use super::{Error, Result};
 
 /// A named entry in a credential store.
 ///
 /// The [Entry] objects defined here are simply wrappers for the [Entry](keyring_core::Entry) objects
 /// defined by the [keyring-core library](https://crates.io/crates/keyring-core). We do this
 /// to make use of the functionality of entries while overriding their constructor.
+#[non_exhaustive] // don't let external clients construct Entry objects directly
+#[derive(Debug)]
 pub struct Entry {
     /// The wrapped [keyring_core::Entry] object.
     pub inner: keyring_core::Entry,
@@ -103,53 +98,72 @@ impl Entry {
     pub fn delete_credential(&self) -> Result<()> {
         self.inner.delete_credential()
     }
+
+    /// Get a wrapper for the credential associated with this entry.
+    ///
+    /// See [keyring_core::Entry::get_credential] for details.
+    pub fn get_credential(&self) -> Result<Self> {
+        Ok(Self {
+            inner: self.inner.get_credential()?,
+        })
+    }
+
+    /// Get the attributes associated with this entry.
+    ///
+    /// See [keyring_core::Entry::get_attributes] for details.
+    pub fn get_attributes(&self) -> Result<HashMap<String, String>> {
+        self.inner.get_attributes()
+    }
+
+    /// Update the attributes associated with this entry.
+    ///
+    /// See [keyring_core::Entry::update_attributes] for details.
+    pub fn update_attributes(&self, attributes: &HashMap<&str, &str>) -> Result<()> {
+        self.inner.update_attributes(attributes)
+    }
+
+    /// Search the default credential store.
+    ///
+    /// See [keyring_core::Entry::search] for details.
+    pub fn search(spec: &HashMap<&str, &str>) -> Result<Vec<Self>> {
+        keyring_core::Entry::search(spec)?
+            .into_iter()
+            .map(|entry| Ok(Self { inner: entry }))
+            .collect()
+    }
 }
 
 static SET_CREDENTIAL_STORE_RESULT: LazyLock<Result<()>> = LazyLock::new(set_credential_store);
 
 fn set_credential_store() -> Result<()> {
-    #[cfg(target_os = "macos")]
-    let store = apple_native_keyring_store::keychain::Store::new()?;
-    #[cfg(target_os = "windows")]
-    let store = windows_native_keyring_store::Store::new()?;
-    #[cfg(all(
-        unix,
-        not(any(target_os = "macos", target_os = "ios", target_os = "android"))
-    ))]
-    let store = zbus_secret_service_keyring_store::Store::new()?;
-    #[cfg(all(any(unix, windows), not(any(target_os = "ios", target_os = "android"))))]
-    {
-        keyring_core::set_default_store(store);
-        Ok(())
+    if keyring_core::get_default_store().is_some() {
+        return Ok(());
     }
-    #[cfg(not(all(any(unix, windows), not(any(target_os = "ios", target_os = "android")))))]
-    Err(Error::Invalid(
-        "platform".to_string(),
-        "must be macOS, Windows, or a non-iOS, non-Android *nix variant".to_string(),
-    ))
+    if cfg!(target_os = "macos") {
+        super::use_known_store_as_default("keychain")
+    } else if cfg!(target_os = "windows") {
+        super::use_known_store_as_default("windows")
+    } else if cfg!(unix) {
+        super::use_known_store_as_default("zsecret")
+    } else {
+        Err(Error::Invalid(
+            "platform".to_string(),
+            "must be macOS, Windows, or a *nix variant".to_string(),
+        ))
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::Entry;
+    use keyring_core::{get_default_store, set_default_store};
 
     #[test]
-    fn test_new_before_store() {
+    fn test_new_after_setting_default_store() {
+        set_default_store(keyring_core::mock::Store::new().unwrap());
+        assert!(Entry::store_status().is_ok());
+        assert!(get_default_store().unwrap().vendor().contains("Mock"));
         let entry = Entry::new("svc", "usr");
-        #[cfg(all(any(unix, windows), not(any(target_os = "ios", target_os = "android"))))]
         assert!(entry.is_ok());
-        #[cfg(not(all(any(unix, windows), not(any(target_os = "ios", target_os = "android")))))]
-        assert!(entry.is_err());
-        assert_eq!(entry.is_ok(), Entry::store_status().is_ok());
-    }
-
-    #[test]
-    fn test_new_after_store() {
-        let store = Entry::store_status();
-        #[cfg(all(any(unix, windows), not(any(target_os = "ios", target_os = "android"))))]
-        assert!(store.is_ok());
-        #[cfg(not(all(any(unix, windows), not(any(target_os = "ios", target_os = "android")))))]
-        assert!(store.is_err());
-        assert_eq!(store.is_ok(), Entry::new("svc", "usr").is_ok());
     }
 }

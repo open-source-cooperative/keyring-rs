@@ -4,60 +4,68 @@ description = "All-in-One Rust Keyring"
 readme = "README.md"
 repository = "https://github.com/open-source-cooperative/keyring-rs"
 homepage = "https://github.com/open-source-cooperative/keyring-rs/wiki/Keyring"
-keywords = ["password", "credential", "keychain", "keyring", "cross-platform"]
+keywords = ["password", "credential", "secret", "keyring", "cross-platform"]
 license = "MIT OR Apache-2.0"
 name = "keyring"
-version = "4.2.0"
+version = "5.0.0-alpha.1"
 edition = "2024"
 rust-version = "1.88.0"
 exclude = [".github"]
 
 [features]
-default = ["v1"]
-v1 = [
-    "apple-native-keyring-store/keychain",
-    "windows-native-keyring-store",
-    "zbus-secret-service-keyring-store"
+legacy = [
+    "keychain",
+    "windows",
+    "zsecret",
 ]
-cli = [
-    "android-native-keyring-store",
-    "apple-native-keyring-store/keychain",
-    "apple-native-keyring-store/protected",
-    "db-keystore",
-    "dbus-secret-service-keyring-store",
-    "keyring-core/sample",
-    "linux-keyutils-keyring-store",
-    "windows-native-keyring-store",
-    "zbus-secret-service-keyring-store",
+all_stores = [
+    "android",
+    "dsecret",
+    "keychain",
+    "keyutils",
+    "protected",
+    "sample",
+    "turso",
+    "windows",
+    "zsecret",
 ]
-
-[[example]]
-name = "keyring-v1-usage"
-path = "examples/v1/main.rs"
-required-features = ["v1"]
+android = ["android-native-keyring-store"]
+dsecret = ["dbus-secret-service-keyring-store"]
+keychain = ["apple-native-keyring-store/keychain"]
+keyutils = ["linux-keyutils-keyring-store"]
+protected = ["apple-native-keyring-store/protected"]
+sample = ["keyring-core/sample"]
+turso = ["db-keystore"]
+windows = ["windows-native-keyring-store"]
+zsecret = ["zbus-secret-service-keyring-store"]
 
 [[example]]
 name = "keyring-cli"
 path = "examples/cli/main.rs"
-required-features = ["cli"]
+required-features = ["all_stores"]
 
 [[example]]
 name = "leak-test"
 path = "examples/leak-test/main.rs"
-required-features = ["cli"]
+required-features = ["all_stores"]
 
 [[example]]
-name = "unit-test"
-path = "examples/unit-test/main.rs"
-required-features = ["cli"]
+name = "legacy"
+path = "examples/legacy/main.rs"
+required-features = ["legacy"]
 
 [[example]]
 name = "set-or-clear-three"
 path = "examples/set-or-clear-three.rs"
-required-features = ["cli"]
+required-features = ["legacy"]
+
+[[example]]
+name = "unit-test"
+path = "examples/unit-test/main.rs"
+required-features = ["all_stores"]
 
 [dependencies]
-keyring-core = "1.0.0"
+keyring-core = "1.1"
 
 [dev-dependencies]
 base64 = "0.23"
@@ -68,7 +76,7 @@ rprompt = "2"
 zeroize = "1"
 
 [target.'cfg(all(target_pointer_width = "64", not(any(target_os = "ios", target_os = "android"))))'.dependencies]
-db-keystore = { version = "0.5", default-features = false, optional = true }
+db-keystore = { version = "0.6.0", default-features = false, optional = true }
 
 [target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
 apple-native-keyring-store = { version = "1", optional = true }
