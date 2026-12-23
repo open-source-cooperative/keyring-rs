@@ -15,15 +15,18 @@ pub use keyring_core::Entry;
 #[cfg(feature = "legacy")]
 pub use legacy::*;
 
+#[cfg(all(feature = "portal", target_os = "linux"))]
+mod portal;
 pub mod stores;
 pub use stores::*;
 
 /// An alphabetic list of the credential store names you can load.
-pub const KNOWN_STORES: [&str; 9] = [
+pub const KNOWN_STORES: [&str; 10] = [
     "android",
     "dsecret",
     "keychain",
     "keyutils",
+    "portal",
     "protected",
     "sample",
     "turso",
@@ -194,6 +197,7 @@ pub fn load_known_store_with_configuration(
         "dsecret" => load_dsecret(config),
         "keychain" => load_keychain(config),
         "keyutils" => load_keyutils(config),
+        "portal" => load_portal(config),
         "protected" => load_protected(config),
         "sample" => load_sample(config),
         "turso" => load_turso(config),

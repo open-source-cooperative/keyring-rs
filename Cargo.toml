@@ -23,6 +23,7 @@ all_stores = [
     "dsecret",
     "keychain",
     "keyutils",
+    "portal",
     "protected",
     "sample",
     "turso",
@@ -33,6 +34,7 @@ android = ["android-native-keyring-store"]
 dsecret = ["dbus-secret-service-keyring-store"]
 keychain = ["apple-native-keyring-store/keychain"]
 keyutils = ["linux-keyutils-keyring-store"]
+portal = ["secret-file-keyring-store", "zbus", "zeroize"]
 protected = ["apple-native-keyring-store/protected"]
 sample = ["keyring-core/sample"]
 turso = ["db-keystore"]
@@ -83,6 +85,9 @@ apple-native-keyring-store = { version = "1", optional = true }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 linux-keyutils-keyring-store = { version = "1", optional = true }
+secret-file-keyring-store = { version = "1", optional = true }
+zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api"], optional = true }
+zeroize = { version = "1", optional = true }
 
 [target.'cfg(all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android"))))'.dependencies]
 dbus-secret-service-keyring-store = { version = "1", features = ["crypto-rust", "vendored"], optional = true }
