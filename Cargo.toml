@@ -9,7 +9,7 @@ license = "MIT OR Apache-2.0"
 name = "keyring"
 version = "5.0.0-alpha.1"
 edition = "2024"
-rust-version = "1.88.0"
+rust-version = "1.89.0"
 exclude = [".github"]
 
 [features]
