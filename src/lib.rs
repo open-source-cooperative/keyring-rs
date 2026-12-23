@@ -94,6 +94,10 @@ pub fn use_platform_native_store_with_configuration_as_default(
 /// platform-specific stores to cross-platform stores, but it's sensitive to feature
 /// enablement, so you can use compile-time features to force use of a particular store.
 ///
+/// In a Flatpak sandbox, this prefers the `portal` store unless a Secret Service store is
+/// enabled and the app has permission to use it. Because changing that permission can change
+/// which store is used, it can cause an app to lose access to its existing credentials.
+///
 /// If no platform-appropriate store is available, this will return a
 /// [NotSupportedByStore](Error::NotSupportedByStore) error.
 pub fn get_platform_native_known_store_name() -> Result<&'static str> {
@@ -124,7 +128,9 @@ pub fn get_platform_native_known_store_name() -> Result<&'static str> {
             ))
         }
     } else if cfg!(unix) {
-        if cfg!(feature = "zsecret") {
+        if prefer_portal() {
+            Ok("portal")
+        } else if cfg!(feature = "zsecret") {
             Ok("zsecret")
         } else if cfg!(feature = "dsecret") {
             Ok("dsecret")
@@ -143,6 +149,16 @@ pub fn get_platform_native_known_store_name() -> Result<&'static str> {
             std::env::consts::OS
         )))
     }
+}
+
+/// Whether the `portal` store should be used in preference to the other *nix stores.
+fn prefer_portal() -> bool {
+    #[cfg(all(feature = "portal", target_os = "linux"))]
+    {
+        portal::is_preferred()
+    }
+    #[cfg(not(all(feature = "portal", target_os = "linux")))]
+    false
 }
 
 /// Instantiate a known store and register it under its name.

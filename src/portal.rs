@@ -20,6 +20,16 @@ use zbus::blocking::{Connection, Proxy};
 use zbus::zvariant::{Fd, OwnedObjectPath, OwnedValue, Value};
 use zeroize::Zeroizing;
 
+/// Whether this process is in a Flatpak sandbox that should use the `portal` store.
+///
+/// Apps with permission to use the Secret Service should keep using it, because that's where
+/// their existing credentials are. We check the permission, rather than whether the service
+/// is running, so that an outage doesn't cause apps to switch stores.
+pub(crate) fn is_preferred() -> bool {
+    let has_secret_service = cfg!(any(feature = "dsecret", feature = "zsecret"));
+    flatpak_info().is_some_and(|info| !(has_secret_service && allows_secret_service(&info)))
+}
+
 /// Load the `portal` store. See [load_portal](crate::load_portal) for details.
 pub(crate) fn load(config: &HashMap<&str, &str>) -> Result<Arc<CredentialStore>> {
     let mods = parse_attributes(&["+path"], Some(config))?;
@@ -40,6 +50,38 @@ pub(crate) fn load(config: &HashMap<&str, &str>) -> Result<Arc<CredentialStore>>
 /// The contents of the info file found in every Flatpak sandbox.
 fn flatpak_info() -> Option<String> {
     std::fs::read_to_string("/.flatpak-info").ok()
+}
+
+/// Whether the given Flatpak info includes permission to use the Secret Service.
+fn allows_secret_service(info: &str) -> bool {
+    let mut group = "";
+    for line in info.lines() {
+        if line.starts_with('[') {
+            group = line;
+        } else if let Some((key, value)) = line.split_once('=') {
+            let allowed = match group {
+                "[Context]" => key == "sockets" && value.split(';').any(|s| s == "session-bus"),
+                "[Session Bus Policy]" => {
+                    matches!(value, "talk" | "own") && matches_name(key, "org.freedesktop.secrets")
+                }
+                _ => false,
+            };
+            if allowed {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// Whether a Flatpak bus name pattern matches a name. (`a.b.*` matches both `a.b` and `a.b.c`.)
+fn matches_name(pattern: &str, name: &str) -> bool {
+    match pattern.strip_suffix(".*") {
+        Some(prefix) => name
+            .strip_prefix(prefix)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with('.')),
+        None => pattern == name,
+    }
 }
 
 /// The default keyring file, in the app's private data directory.
@@ -112,5 +154,45 @@ fn request_app_secret() -> std::result::Result<UnixStream, PlatformError> {
         0 => Ok(reader),
         1 => Err("The Secret portal request was cancelled".into()),
         _ => Err("The Secret portal request failed".into()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{allows_secret_service, matches_name};
+
+    #[test]
+    fn test_secret_service_permission() {
+        for (info, expected) in [
+            ("", false),
+            ("[Application]\nname=org.example.App\n", false),
+            ("[Context]\nsockets=x11;wayland;\n", false),
+            ("[Context]\nsockets=x11;session-bus;\n", true),
+            ("[Context]\nsockets=x11;!session-bus;\n", false),
+            ("[Session Bus Policy]\norg.freedesktop.secrets=talk\n", true),
+            ("[Session Bus Policy]\norg.freedesktop.secrets=own\n", true),
+            ("[Session Bus Policy]\norg.freedesktop.secrets=see\n", false),
+            (
+                "[Session Bus Policy]\norg.freedesktop.secrets=none\n",
+                false,
+            ),
+            ("[Session Bus Policy]\norg.freedesktop.*=talk\n", true),
+            (
+                "[Session Bus Policy]\norg.freedesktop.Notifications=talk\n",
+                false,
+            ),
+            ("[System Bus Policy]\norg.freedesktop.secrets=talk\n", false),
+        ] {
+            assert_eq!(allows_secret_service(info), expected, "{info}");
+        }
+    }
+
+    #[test]
+    fn test_name_matching() {
+        assert!(matches_name("org.foo", "org.foo"));
+        assert!(matches_name("org.foo.*", "org.foo"));
+        assert!(matches_name("org.foo.*", "org.foo.bar.baz"));
+        assert!(!matches_name("org.foo.*", "org.foobar"));
+        assert!(!matches_name("org.foo", "org.foo.bar"));
     }
 }
