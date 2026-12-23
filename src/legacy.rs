@@ -10,6 +10,8 @@
 //! * On Windows, the secure credential store is the Windows Credential Manager.
 //! * On *nix operating systems, the secure credential store is the Secret Service,
 //!   accessed via `zbus`. (This won't work in a sandboxed or mobile environment.)
+//! * In Flatpak apps without permission to use the Secret Service, the secure credential
+//!   store is an encrypted file whose key comes from the Secret portal.
 //!
 //! Linking your application with this crate using the `legacy` feature allows your app
 //! to use the exported [Entry] type to set, get, and delete secrets.
@@ -143,6 +145,8 @@ fn set_credential_store() -> Result<()> {
         super::use_known_store_as_default("keychain")
     } else if cfg!(target_os = "windows") {
         super::use_known_store_as_default("windows")
+    } else if super::prefer_portal() {
+        super::use_known_store_as_default("portal")
     } else if cfg!(unix) {
         super::use_known_store_as_default("zsecret")
     } else {
