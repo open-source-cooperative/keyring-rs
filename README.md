@@ -20,7 +20,7 @@ Detailed usage information—well worth your time—may be found in [this docume
 
 This crate has many features, none of which are selected by default. Complete documentation of these features may be found in [this document](https://github.com/open-source-cooperative/keyring-rs/wiki/Keyring-Crate). The super-short version is:
 
-- The `legacy` feature automatically selects and instantiates a credential store for you. It only works on Mac, Win, and *nix variants where you can access the Secret Service.
+- The `legacy` feature automatically selects and instantiates a credential store for you. It only works on Mac, Win, and *nix variants where you can access the Secret Service, or in Flatpak apps via the Secret portal.
 - The `all_stores` feature makes every credential store available. You will have to pick the one you want to use as the default.
 - All the other features enable specific credential stores. Pick the ones you want available, and then select one at runtime to use as the default.
 

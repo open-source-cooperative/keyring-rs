@@ -125,6 +125,33 @@ pub fn load_keyutils(config: &HashMap<&str, &str>) -> Result<Arc<CredentialStore
     }
 }
 
+/// Use an encrypted file whose key comes from the XDG Secret portal.
+///
+/// This store is for Flatpak apps. It doesn't require any sandbox permissions. The file is
+/// `keyring.json` in the app's private data directory, unless the `path` configuration key
+/// specifies a different one.
+///
+/// Loading this store will block if the user has to unlock their keyring. It will fail with a
+/// [BadStoreFormat](Error::BadStoreFormat) error if the secret provided by the portal is not
+/// the one used to create the file, which can happen if the user resets their keyring or
+/// changes desktop environments.
+///
+/// Fails with a `NotSupportedByStore` error if the `portal` feature is not defined, this is
+/// not a supported platform, or the app is not in a Flatpak sandbox.
+#[allow(unused_variables)]
+pub fn load_portal(config: &HashMap<&str, &str>) -> Result<Arc<CredentialStore>> {
+    #[cfg(all(feature = "portal", target_os = "linux"))]
+    {
+        crate::portal::load(config)
+    }
+    #[cfg(not(all(feature = "portal", target_os = "linux")))]
+    {
+        #[cfg(not(feature = "portal"))]
+        feature_failure("portal")?;
+        platform_failure("portal")
+    }
+}
+
 /// Use the Secret Service store via `libdbus`.
 ///
 /// Fails with a `NotSupportedByStore` error if the `dsecret` feature is not defined or
