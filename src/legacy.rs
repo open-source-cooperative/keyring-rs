@@ -17,7 +17,7 @@
 //! to use the exported [Entry] type to set, get, and delete secrets.
 
 use std::collections::HashMap;
-use std::sync::LazyLock;
+use std::sync::{Mutex, OnceLock};
 
 use super::{Error, Result};
 
@@ -43,15 +43,17 @@ impl Entry {
     /// [NoDefaultStore](Error::NoDefaultStore) error, it means that the platform-specific
     /// credential store could not be initialized. (See [Entry::store_status].)
     pub fn new(service: &str, username: &str) -> Result<Self> {
-        if SET_CREDENTIAL_STORE_RESULT.is_err() {
+        if Self::store_status().is_err() {
             return Err(Error::NoDefaultStore);
         }
         let inner = keyring_core::Entry::new(service, username)?;
         Ok(Self { inner })
     }
 
-    /// Return the results of the (one-time) credential store initialization that's
-    /// done on the first call to [Entry::new].
+    /// Initialize the credential store if needed and return its status.
+    ///
+    /// After a failure, both this method and [Entry::new] retry initialization.
+    /// Until initialization succeeds, this method returns the first error.
     ///
     /// If this is `Ok(())`, then the credential store is available. If this is an
     /// [Invalid](Error::Invalid) error with `platform` as the invalid parameter, then it
@@ -63,7 +65,19 @@ impl Entry {
     /// store initialization without first creating an entry, you can just call this
     /// function before [Entry::new].
     pub fn store_status() -> &'static Result<()> {
-        &SET_CREDENTIAL_STORE_RESULT
+        static INITIALIZED: Mutex<bool> = Mutex::new(false);
+        static FIRST_ERROR: OnceLock<Result<()>> = OnceLock::new();
+
+        let mut initialized = INITIALIZED
+            .lock()
+            .expect("Credential store initialization panicked");
+        if !*initialized {
+            if let Err(err) = set_credential_store() {
+                return FIRST_ERROR.get_or_init(|| Err(err));
+            }
+            *initialized = true;
+        }
+        &Ok(())
     }
 
     /// Set the password for this entry.
@@ -134,8 +148,6 @@ impl Entry {
             .collect()
     }
 }
-
-static SET_CREDENTIAL_STORE_RESULT: LazyLock<Result<()>> = LazyLock::new(set_credential_store);
 
 fn set_credential_store() -> Result<()> {
     if keyring_core::get_default_store().is_some() {
