@@ -19,6 +19,7 @@ use keyring_core::error::PlatformError;
 use keyring_core::{CredentialStore, Error, Result};
 
 use secret_file_keyring_store::Store;
+use zbus::{Connection, Fd, OwnedObjectPath, OwnedVariant, Variant};
 
 /// Whether this process is in a Flatpak sandbox that should use the `portal` store.
 ///
@@ -104,55 +105,77 @@ fn get_app_secret() -> std::result::Result<Zeroizing<Vec<u8>>, PlatformError> {
     Ok(secret)
 }
 
+#[zbus::proxy(
+    interface = "org.freedesktop.portal.Secret",
+    default_service = "org.freedesktop.portal.Desktop",
+    default_path = "/org/freedesktop/portal/desktop"
+)]
+trait Secret {
+    fn retrieve_secret(
+        &self,
+        fd: Fd<'_>,
+        options: HashMap<&str, Variant<'_>>,
+    ) -> zbus::Result<OwnedObjectPath>;
+}
+
+#[zbus::proxy(
+    interface = "org.freedesktop.portal.Request",
+    default_service = "org.freedesktop.portal.Desktop"
+)]
+trait Request {
+    #[zbus(signal)]
+    fn response(&self, response: u32, results: HashMap<String, OwnedVariant>) -> zbus::Result<()>;
+}
+
 /// Ask the portal for this app's secret, returning the socket to read it from.
 ///
 /// This doesn't use `ashpd` because that crate can only be built for one async runtime,
 /// and it might not be the one that the client app needs.
 async fn request_app_secret() -> std::result::Result<UnixStream, PlatformError> {
     use ordered_stream::OrderedStreamExt;
-    use zbus::proxy::Proxy;
-    use zbus::{Connection, Fd, OwnedObjectPath, OwnedVariant, Variant};
-    let destination = "org.freedesktop.portal.Desktop";
-    let path = "/org/freedesktop/portal/desktop";
-    let token = "keyring";
 
     let connection = Connection::session().await?;
+
+    // SENDER is the caller's unique name, with the initial ':' removed and all '.' replaced by '_'
     let sender = connection
         .unique_name()
         .ok_or("The session bus did not assign a name")?
         .trim_start_matches(':')
         .replace('.', "_");
 
-    // subscribe to the response before making the request, so it can't be missed
-    let request = Proxy::new(
-        &connection,
-        destination,
-        format!("{path}/request/{sender}/{token}"),
-        "org.freedesktop.portal.Request",
-    )
-    .await?;
-    let mut responses = request.receive_signal("Response").await?;
+    // TOKEN is a unique token that the caller provided
+    // <snip> it is a good idea to use a per-library prefix combined with a random number.
+    let handle_token = format!("keyring_{}", fastrand::u64(..));
 
-    let portal = Proxy::new(
-        &connection,
-        destination,
-        path,
-        "org.freedesktop.portal.Secret",
-    )
-    .await?;
+    // The handle will be of the form /org/freedesktop/portal/desktop/request/SENDER/TOKEN
+    let expected_handle =
+        format!("/org/freedesktop/portal/desktop/request/{sender}/{handle_token}");
+    let request = RequestProxy::builder(&connection)
+        .path(expected_handle.as_str())
+        .build()
+        .await?;
+    let mut responses = request.receive_response().await?;
+
     let (reader, writer) = UnixStream::pair()?;
-    let options = HashMap::from([("handle_token", Variant::from(token))]);
-    let _: OwnedObjectPath = portal
-        .call("RetrieveSecret", &(Fd::from(&writer), options))
+    let options = HashMap::from([("handle_token", Variant::from(handle_token))]);
+    let handle = SecretProxy::new(&connection)
+        .await?
+        .retrieve_secret(Fd::from(&writer), options)
         .await?;
     drop(writer);
+
+    // It is recommended that the caller should verify that the returned handle is what it expected
+    if handle.as_str() != expected_handle {
+        return Err("The Secret portal returned an unexpected handle".into());
+    }
 
     let response = responses
         .next()
         .await
         .ok_or("The session bus disconnected")?;
-    let (code, _): (u32, HashMap<String, OwnedVariant>) = response.body().deserialize()?;
-    match code {
+    let args = response.args()?;
+    let status = *args.response();
+    match status {
         0 => Ok(reader),
         1 => Err("The Secret portal request was cancelled".into()),
         _ => Err("The Secret portal request failed".into()),

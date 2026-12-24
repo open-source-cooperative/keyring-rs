@@ -31,7 +31,7 @@ dsecret = ["dbus-secret-service-keyring-store"]
 file = ["dep:secret-file-keyring-store", "dep:zeroize", "dep:base85"]
 keychain = ["apple-native-keyring-store/keychain"]
 keyutils = ["linux-keyutils-keyring-store"]
-portal = ["file", "dep:zbus", "dep:ordered-stream"]
+portal = ["file", "dep:zbus", "dep:ordered-stream", "dep:fastrand"]
 protected = ["apple-native-keyring-store/protected"]
 sample = ["keyring-core/sample"]
 turso = ["db-keystore"]
@@ -82,6 +82,7 @@ db-keystore = { version = "0.6.0", default-features = false, optional = true }
 apple-native-keyring-store = { version = "1", optional = true }
 
 [target.'cfg(target_os = "linux")'.dependencies]
+fastrand = { version = "2", optional = true }
 linux-keyutils-keyring-store = { version = "1", optional = true }
 zbus = { version = "6", features = ["default-rt", "proxy"], optional = true }
 ordered-stream = { version = "0.2", optional = true }
