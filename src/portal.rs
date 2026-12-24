@@ -12,13 +12,13 @@ use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use zeroize::Zeroizing;
+
 use keyring_core::attributes::parse_attributes;
 use keyring_core::error::PlatformError;
 use keyring_core::{CredentialStore, Error, Result};
+
 use secret_file_keyring_store::Store;
-use zbus::blocking::{Connection, Proxy};
-use zbus::zvariant::{Fd, OwnedObjectPath, OwnedValue, Value};
-use zeroize::Zeroizing;
 
 /// Whether this process is in a Flatpak sandbox that should use the `portal` store.
 ///
@@ -96,32 +96,27 @@ fn default_path() -> Result<PathBuf> {
 }
 
 /// Get this app's secret from the portal.
-///
-/// This uses a separate thread because blocking `zbus` calls can panic in async code.
 fn get_app_secret() -> std::result::Result<Zeroizing<Vec<u8>>, PlatformError> {
-    std::thread::Builder::new()
-        .name("keyring-portal".to_string())
-        .spawn(|| {
-            let mut reader = request_app_secret()?;
-            // leave room for the whole secret, because reallocation would leak it
-            let mut secret = Zeroizing::new(Vec::with_capacity(256));
-            reader.read_to_end(&mut secret)?;
-            Ok(secret)
-        })?
-        .join()
-        .unwrap_or_else(|_| Err("The Secret portal request panicked".into()))
+    let mut reader = zbus::block_on(request_app_secret())?;
+    // leave room for the whole secret, because reallocation would leak it
+    let mut secret = Zeroizing::new(Vec::with_capacity(256));
+    reader.read_to_end(&mut secret)?;
+    Ok(secret)
 }
 
 /// Ask the portal for this app's secret, returning the socket to read it from.
 ///
 /// This doesn't use `ashpd` because that crate can only be built for one async runtime,
 /// and it might not be the one that the client app needs.
-fn request_app_secret() -> std::result::Result<UnixStream, PlatformError> {
+async fn request_app_secret() -> std::result::Result<UnixStream, PlatformError> {
+    use ordered_stream::OrderedStreamExt;
+    use zbus::proxy::Proxy;
+    use zbus::{Connection, Fd, OwnedObjectPath, OwnedVariant, Variant};
     let destination = "org.freedesktop.portal.Desktop";
     let path = "/org/freedesktop/portal/desktop";
     let token = "keyring";
 
-    let connection = Connection::session()?;
+    let connection = Connection::session().await?;
     let sender = connection
         .unique_name()
         .ok_or("The session bus did not assign a name")?
@@ -134,22 +129,29 @@ fn request_app_secret() -> std::result::Result<UnixStream, PlatformError> {
         destination,
         format!("{path}/request/{sender}/{token}"),
         "org.freedesktop.portal.Request",
-    )?;
-    let mut responses = request.receive_signal("Response")?;
+    )
+    .await?;
+    let mut responses = request.receive_signal("Response").await?;
 
     let portal = Proxy::new(
         &connection,
         destination,
         path,
         "org.freedesktop.portal.Secret",
-    )?;
+    )
+    .await?;
     let (reader, writer) = UnixStream::pair()?;
-    let options = HashMap::from([("handle_token", Value::from(token))]);
-    let _: OwnedObjectPath = portal.call("RetrieveSecret", &(Fd::from(&writer), options))?;
+    let options = HashMap::from([("handle_token", Variant::from(token))]);
+    let _: OwnedObjectPath = portal
+        .call("RetrieveSecret", &(Fd::from(&writer), options))
+        .await?;
     drop(writer);
 
-    let response = responses.next().ok_or("The session bus disconnected")?;
-    let (code, _): (u32, HashMap<String, OwnedValue>) = response.body().deserialize()?;
+    let response = responses
+        .next()
+        .await
+        .ok_or("The session bus disconnected")?;
+    let (code, _): (u32, HashMap<String, OwnedVariant>) = response.body().deserialize()?;
     match code {
         0 => Ok(reader),
         1 => Err("The Secret portal request was cancelled".into()),

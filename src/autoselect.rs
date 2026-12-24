@@ -1,21 +1,16 @@
 //! A simple, all-in-one password/secret manager.
 //!
-//! This module provides a simple interface for setting and getting text or binary secrets
-//! on macOS, Windows, and *nix operating systems. The provided interface is a subset of
-//! the functionality provided by the [keyring-core
-//! library](https://crates.io/crates/keyring-core), and an appropriate platform-specific
-//! credential store is automatically chosen and managed.
+//! This module provides a simple interface for setting and getting text or binary
+//! secrets. The provided interface is a subset of the functionality provided by the
+//! [keyring-core library](https://crates.io/crates/keyring-core), and an appropriate
+//! platform-specific credential store is automatically chosen and managed.
 //!
-//! * On macOS, the secure credential store is Keychain Services.
-//! * On Windows, the secure credential store is the Windows Credential Manager.
-//! * On *nix operating systems, the secure credential store is the Secret Service,
-//!   accessed via `zbus`. (This won't work in a sandboxed or mobile environment.)
-//! * In Flatpak apps without permission to use the Secret Service, the secure credential
-//!   store is an encrypted file whose key comes from the Secret portal.
-//!
-//! Linking your application with this crate using the `legacy` feature allows your app
-//! to use the exported [Entry] type to set, get, and delete secrets.
-
+//! Linking your application with this crate using the `autoselect` feature allows your app to
+//! use the exported [Entry] type to set, get, and delete secrets without first setting
+//! your default credential store. The logic for which credential store is used depends
+//! both on the platform and on the stores whose features have been enabled; see
+//! [get_preferred_known_store_name](super::get_preferred_store_name) for details.
+//! You must enable at least one store on each platform you are targeting.
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
@@ -23,9 +18,10 @@ use super::{Error, Result};
 
 /// A named entry in a credential store.
 ///
-/// The [Entry] objects defined here are simply wrappers for the [Entry](keyring_core::Entry) objects
-/// defined by the [keyring-core library](https://crates.io/crates/keyring-core). We do this
-/// to make use of the functionality of entries while overriding their constructor.
+/// The [Entry] objects defined here are simply wrappers for the
+/// [Entry](keyring_core::Entry) objects defined by the [keyring-core
+/// library](https://crates.io/crates/keyring-core). We do this to make use of the
+/// functionality of entries while overriding their constructor.
 #[non_exhaustive] // don't let external clients construct Entry objects directly
 #[derive(Debug)]
 pub struct Entry {
@@ -141,26 +137,15 @@ fn set_credential_store() -> Result<()> {
     if keyring_core::get_default_store().is_some() {
         return Ok(());
     }
-    if cfg!(target_os = "macos") {
-        super::use_known_store_as_default("keychain")
-    } else if cfg!(target_os = "windows") {
-        super::use_known_store_as_default("windows")
-    } else if super::prefer_portal() {
-        super::use_known_store_as_default("portal")
-    } else if cfg!(unix) {
-        super::use_known_store_as_default("zsecret")
-    } else {
-        Err(Error::Invalid(
-            "platform".to_string(),
-            "must be macOS, Windows, or a *nix variant".to_string(),
-        ))
-    }
+    super::use_preferred_store_as_default()
 }
 
 #[cfg(test)]
 mod tests {
     use super::Entry;
+    use keyring_core::Error::NotSupportedByStore;
     use keyring_core::{get_default_store, set_default_store};
+    use std::collections::HashMap;
 
     #[test]
     fn test_new_after_setting_default_store() {
@@ -169,5 +154,39 @@ mod tests {
         assert!(get_default_store().unwrap().vendor().contains("Mock"));
         let entry = Entry::new("svc", "usr");
         assert!(entry.is_ok());
+    }
+
+    #[test]
+    fn test_match_inner() {
+        set_default_store(keyring_core::mock::Store::new().unwrap());
+        let entry = Entry::new("svc", "user").unwrap();
+        let inner = &entry.inner;
+        entry.set_password("password").unwrap();
+        assert_eq!(inner.get_password().unwrap(), "password");
+        inner.set_secret("secret".as_bytes()).unwrap();
+        assert_eq!(entry.get_secret().unwrap(), "secret".as_bytes());
+        let inner_cred = entry.get_credential().unwrap();
+        let inner_mock: &keyring_core::mock::Cred =
+            inner_cred.inner.as_any().downcast_ref().unwrap();
+        inner_mock.set_error(NotSupportedByStore("mock".to_string()));
+        assert!(matches!(
+            entry.get_attributes(),
+            Err(NotSupportedByStore(_))
+        ));
+        entry.get_attributes().unwrap();
+        assert!(matches!(
+            entry.update_attributes(&HashMap::new()),
+            Err(NotSupportedByStore(_))
+        ));
+        let result = Entry::search(&HashMap::new()).unwrap();
+        assert_eq!(result.len(), 1);
+        inner_mock.set_error(NotSupportedByStore("mock".to_string()));
+        assert!(matches!(
+            entry.delete_credential(),
+            Err(NotSupportedByStore(_))
+        ));
+        entry.delete_credential().unwrap();
+        let result = Entry::search(&HashMap::new()).unwrap();
+        assert_eq!(result.len(), 1);
     }
 }

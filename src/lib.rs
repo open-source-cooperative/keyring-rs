@@ -8,12 +8,12 @@ pub use keyring_core::{
     get_named_store, set_default_store, unset_default_store,
 };
 
-#[cfg(feature = "legacy")]
-pub mod legacy;
-#[cfg(not(feature = "legacy"))]
+#[cfg(feature = "autoselect")]
+pub mod autoselect;
+#[cfg(feature = "autoselect")]
+pub use autoselect::Entry;
+#[cfg(not(feature = "autoselect"))]
 pub use keyring_core::Entry;
-#[cfg(feature = "legacy")]
-pub use legacy::*;
 
 #[cfg(all(feature = "portal", target_os = "linux"))]
 mod portal;
@@ -66,92 +66,104 @@ pub fn use_known_store_with_configuration_as_default(
 
 /// Instantiates an appropriate "platform-native" store and makes it the default store.
 ///
-/// Relies on [get_platform_native_known_store_name] to select the appropriate store.
+/// Relies on [get_preferred_store_name] to select the appropriate store.
 ///
 /// If no platform-appropriate store is available, this will return a
 /// [NotSupportedByStore](Error::NotSupportedByStore) error.
-pub fn use_platform_native_store_as_default() -> Result<()> {
-    use_platform_native_store_with_configuration_as_default(&HashMap::new())
+pub fn use_preferred_store_as_default() -> Result<()> {
+    use_preferred_store_with_configuration_as_default(&HashMap::new())
 }
 
 /// Instantiates an appropriate "platform-native" store, passing the supplied
 /// configuration, and makes it the default store.
 ///
-/// Relies on [get_platform_native_known_store_name] to select the appropriate store.
+/// Relies on [get_preferred_store_name] to select the appropriate store.
 ///
 /// If no platform-appropriate store is available, this will return a
 /// [NotSupportedByStore](Error::NotSupportedByStore) error.
-pub fn use_platform_native_store_with_configuration_as_default(
+pub fn use_preferred_store_with_configuration_as_default(
     config: &HashMap<&str, &str>,
 ) -> Result<()> {
-    let known_store = get_platform_native_known_store_name()?;
+    let known_store = get_preferred_store_name()?;
     use_known_store_with_configuration_as_default(known_store, config)
 }
 
-/// Return the name of the "best" known store for this platform.
+/// Return the name of the "most preferred" known store whose feature is enabled.
 ///
-/// This is an opinionated function that will work in most cases. It always prefers
-/// platform-specific stores to cross-platform stores, but it's sensitive to feature
-/// enablement, so you can use compile-time features to force use of a particular store.
+/// Here is a summary of the preference order, which always prefers the platform-specific
+/// stores to the cross-platform stores. Read the code for the complete logic.
 ///
-/// In a Flatpak sandbox, this prefers the `portal` store unless a Secret Service store is
-/// enabled and the app has permission to use it. Because changing that permission can change
-/// which store is used, it can cause an app to lose access to its existing credentials.
+/// * On macOS and iOS, preference order is `keychain`, then `protected`.
+/// * On iOS, the preferred store is `protected`.
+/// * On Android, the preferred store is `android`.
+/// * On Windows, the preferred store is `windows`.
+/// * On bare Linux, preference order is `keyutils`, then `zsecret`, then `dsecret`.
+/// * On Flatpak Linux where the Flatpak settings allow access to Secret Service
+///   via the dbus, preference order is `zsecret` then `dsecret`.
+/// * On Flatpak Linux with no access to Secret Service, the preferred store is `portal`.
+/// * On other *nix operating systems, preference order is `zsecret` then `dsecret`.
+/// * On all platforms, if none of the platform-specific stores are enabled, then
+///   the preference order is `file` followed by `turso`.
 ///
 /// If no platform-appropriate store is available, this will return a
 /// [NotSupportedByStore](Error::NotSupportedByStore) error.
-pub fn get_platform_native_known_store_name() -> Result<&'static str> {
-    if cfg!(target_os = "macos") {
+pub fn get_preferred_store_name() -> Result<&'static str> {
+    let name = if cfg!(target_os = "macos") {
         if cfg!(feature = "keychain") {
-            Ok("keychain")
+            "keychain"
         } else if cfg!(feature = "protected") {
-            Ok("protected")
-        } else if cfg!(feature = "turso") {
-            Ok("turso")
+            "protected"
         } else {
-            Err(Error::NotSupportedByStore(
-                "None of the macOS stores are available".to_string(),
-            ))
+            ""
         }
     } else if cfg!(target_os = "ios") {
-        Ok("protected")
+        if cfg!(feature = "protected") {
+            "protected"
+        } else {
+            ""
+        }
     } else if cfg!(target_os = "android") {
-        Ok("android")
+        if cfg!(feature = "android") {
+            "android"
+        } else {
+            ""
+        }
     } else if cfg!(target_os = "windows") {
         if cfg!(feature = "windows") {
-            Ok("windows")
-        } else if cfg!(feature = "turso") {
-            Ok("turso")
+            "windows"
         } else {
-            Err(Error::NotSupportedByStore(
-                "None of the Windows stores are available".to_string(),
-            ))
+            ""
         }
     } else if cfg!(unix) {
-        if prefer_portal() {
-            Ok("portal")
+        if cfg!(all(target_os = "linux", feature = "keyutils")) {
+            "keyutils"
+        } else if prefer_portal() {
+            "portal"
         } else if cfg!(feature = "zsecret") {
-            Ok("zsecret")
+            "zsecret"
         } else if cfg!(feature = "dsecret") {
-            Ok("dsecret")
-        } else if cfg!(all(target_os = "linux", feature = "keyutils")) {
-            Ok("keyutils")
-        } else if cfg!(feature = "turso") {
-            Ok("turso")
+            "dsecret"
         } else {
-            Err(Error::NotSupportedByStore(
-                "None of the *nix stores are available".to_string(),
-            ))
+            ""
         }
     } else {
-        Err(Error::NotSupportedByStore(format!(
-            "No known store is available on {}",
-            std::env::consts::OS
-        )))
+        ""
+    };
+    if !name.is_empty() {
+        return Ok(name);
     }
+    if cfg!(feature = "file") {
+        return Ok("file");
+    }
+    if is_turso_available() {
+        return Ok("turso");
+    }
+    Err(Error::NotSupportedByStore(
+        "no known store available".to_string(),
+    ))
 }
 
-/// Whether the `portal` store should be used in preference to the other *nix stores.
+/// Whether the `portal` store should be used in preference to the other Linux stores.
 fn prefer_portal() -> bool {
     #[cfg(all(feature = "portal", target_os = "linux"))]
     {
@@ -159,6 +171,16 @@ fn prefer_portal() -> bool {
     }
     #[cfg(not(all(feature = "portal", target_os = "linux")))]
     false
+}
+
+/// Whether the `turso` store is available on this platform
+fn is_turso_available() -> bool {
+    cfg!(all(
+        feature = "turso",
+        target_pointer_width = "64",
+        not(target_os = "ios"),
+        not(target_os = "android")
+    ))
 }
 
 /// Instantiate a known store and register it under its name.
@@ -211,6 +233,7 @@ pub fn load_known_store_with_configuration(
     match name {
         "android" => load_android(config),
         "dsecret" => load_dsecret(config),
+        "file" => load_file(config),
         "keychain" => load_keychain(config),
         "keyutils" => load_keyutils(config),
         "portal" => load_portal(config),

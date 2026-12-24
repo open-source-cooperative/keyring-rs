@@ -16,7 +16,7 @@ following:
   and have it enable the proper dependency.
 * Add the new feature to the `all_stores` feature.
 * Add a branch to [super::load_known_store_with_configuration] to load the new store.
-* Add code to [super::use_platform_native_store_with_configuration_as_default]
+* Add code to [super::use_preferred_store_with_configuration_as_default]
   to make the store available on the appropriate platforms.
 
 Be sure to run the `unit-test` and `leak-test` examples on your store
@@ -123,6 +123,64 @@ pub fn load_keyutils(config: &HashMap<&str, &str>) -> Result<Arc<CredentialStore
         feature_failure("keyutils")?;
         platform_failure("keyutils")
     }
+}
+
+/// Use an encrypted file.
+///
+/// This store cannot be invoked without configuring both the encryption secret and the
+/// pathname to the file (using keys `secret` and `path`, respectively).
+///
+/// Since configuration parameters are strings, and the secret should be a random,
+/// high-entropy binary value, the secret parameter is expected to be encoded in the RFC
+/// 1924 variant of Base85.
+///
+/// To facilitate use with an empty configuration, the two required parameters can
+/// be specified via OS vars named `KEYRING_FILE_SECRET` and `KEYRING_FILE_PATH`.
+#[allow(unused_variables)]
+pub fn load_file(config: &HashMap<&str, &str>) -> Result<Arc<CredentialStore>> {
+    #[cfg(feature = "file")]
+    {
+        use zeroize::Zeroizing;
+        let mut secret = Zeroizing::new(String::new());
+        let mut path = String::new();
+        if config.is_empty() {
+            if let Ok(path_var) = std::env::var("KEYRING_FILE_PATH")
+                && let Ok(secret_var) = std::env::var("KEYRING_FILE_SECRET")
+            {
+                path = path_var;
+                secret = Zeroizing::new(secret_var);
+            }
+        } else if let Some(path_var) = config.get("path")
+            && let Some(secret_var) = config.get("secret")
+        {
+            path = path_var.to_string();
+            secret = Zeroizing::new(secret_var.to_string());
+        }
+        if path.is_empty() {
+            return Err(Error::Invalid(
+                "path".to_string(),
+                "must be supplied and non-empty".to_string(),
+            ));
+        }
+        if secret.is_empty() {
+            return Err(Error::Invalid(
+                "secret".to_string(),
+                "must be supplied and non-empty".to_string(),
+            ));
+        }
+        if let Ok(binary) = base85::decode(&secret) {
+            let binary = Zeroizing::new(binary);
+            let store = secret_file_keyring_store::Store::new(&path, &binary)?;
+            Ok(store)
+        } else {
+            Err(Error::Invalid(
+                "secret".to_string(),
+                "must be encoded via RFC 1924 Base85".to_string(),
+            ))
+        }
+    }
+    #[cfg(not(feature = "file"))]
+    feature_failure("file")
 }
 
 /// Use an encrypted file whose key comes from the XDG Secret portal.
