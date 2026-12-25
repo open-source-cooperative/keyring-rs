@@ -7,8 +7,7 @@ expected by `keyring-core`.
 
 */
 
-use keyring::{KNOWN_STORES, use_known_store_as_default};
-use keyring_core::{Error, unset_default_store};
+use keyring::{Error, KNOWN_STORES, unset_default_store, use_known_store_as_default};
 
 pub mod runner;
 
@@ -20,6 +19,7 @@ fn main() {
             Err(Error::NotSupportedByStore(s)) => println!("\nSkipping store '{store}': {s}"),
             Err(err) => println!("\nCouldn't instantiate store '{store}': {err:?}"),
         }
+        unset_default_store();
     }
     println!("\nFinished running tests.");
 }
@@ -36,5 +36,4 @@ fn run_tests(store: &str) {
     } else {
         println!("Summary for {store}: {succeeded} tests succeeded; {failed} tests failed.");
     }
-    unset_default_store();
 }

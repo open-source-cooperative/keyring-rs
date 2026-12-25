@@ -13,10 +13,10 @@ rust-version = "1.89.0"
 exclude = [".github"]
 
 [features]
-autoselect = []
 all_stores = [
     "android",
     "dsecret",
+    "file",
     "keychain",
     "keyutils",
     "portal",
@@ -51,12 +51,10 @@ required-features = ["all_stores"]
 [[example]]
 name = "autoselect"
 path = "examples/autoselect/main.rs"
-required-features = ["autoselect"]
 
 [[example]]
 name = "set-or-clear-three"
-path = "examples/set-or-clear-three.rs"
-required-features = ["autoselect"]
+path = "examples/autoselect/set-or-clear-three.rs"
 
 [[example]]
 name = "unit-test"

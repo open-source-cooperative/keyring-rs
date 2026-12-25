@@ -46,7 +46,7 @@ jobs:
         run: cargo build --features all_stores --example unit-test --verbose
 
       - name: Build autoselect examples
-        run: cargo build --features autoselect --example autoselect --example set-or-clear-three --verbose
+        run: cargo build --example autoselect --example set-or-clear-three --verbose
 
       - name: Install and start gnome-keyring
         if: matrix.os == 'ubuntu-latest'

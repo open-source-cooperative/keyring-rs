@@ -3,17 +3,10 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-pub use keyring_core::{
-    CredentialStore, Error, Result, add_named_store, drop_named_store, get_default_store,
-    get_named_store, set_default_store, unset_default_store,
-};
+pub use keyring_core::*;
 
-#[cfg(feature = "autoselect")]
 pub mod autoselect;
-#[cfg(feature = "autoselect")]
-pub use autoselect::Entry;
-#[cfg(not(feature = "autoselect"))]
-pub use keyring_core::Entry;
+pub use autoselect::*;
 
 #[cfg(all(feature = "portal", target_os = "linux"))]
 mod portal;
@@ -106,7 +99,10 @@ pub fn use_preferred_store_with_configuration_as_default(
 ///   the preference order is `file` followed by `turso`.
 ///
 /// If no platform-appropriate store is available, this will return a
-/// [NotSupportedByStore](Error::NotSupportedByStore) error.
+/// [NoDefaultStore](Error::NoDefaultStore) error.
+///
+/// Since everything that goes into the choice of store is determined at compile-time,
+/// there's not really any point in calling this function more than once.
 pub fn get_preferred_store_name() -> Result<&'static str> {
     let name = if cfg!(target_os = "macos") {
         if cfg!(feature = "keychain") {
@@ -158,9 +154,7 @@ pub fn get_preferred_store_name() -> Result<&'static str> {
     if is_turso_available() {
         return Ok("turso");
     }
-    Err(Error::NotSupportedByStore(
-        "no known store available".to_string(),
-    ))
+    Err(Error::NoDefaultStore)
 }
 
 /// Whether the `portal` store should be used in preference to the other Linux stores.
