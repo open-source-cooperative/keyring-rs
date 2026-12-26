@@ -12,23 +12,30 @@ This crate provides client applications with easy access to the [Rust keyring ec
 Detailed usage information—well worth your time—may be found in [this document](https://github.com/open-source-cooperative/keyring-rs/wiki/Keyring-Crate). The super-short version is:
 
 - Specify this crate as a dependency.
-- Either specify the `autoselect` feature by itself, or specify features corresponding to the specific credential stores you want to use.
-- If you specify the `autoselect` feature, write your code as in the `autoselect` or `set-or-clear-three` examples (which assume the default credential store is already chosen).
-- If you specify specific credential store features, write your code as in the `unit-test` or `keyring-cli` examples (which choose the default credential store at startup).
+
+- Specify features corresponding to the specific credential stores you want to use.
+
+- If you want `Entry::new` to auto-select a default credential store for you, then do
+  ```rust
+  use keyring::AutoEntry as Entry;
+  ```
+
+  Two examples of this approach are in the `autoselect` source directory.
+
+- If you want to control the default credential yourself, just `use keyring::Entry` as usual, and write your code as in the `unit-test` or `keyring-cli` examples.
 
 ## Features
 
 This crate has many features, none of which are selected by default. Complete documentation of these features may be found in [this document](https://github.com/open-source-cooperative/keyring-rs/wiki/Keyring-Crate). The super-short version is:
 
-- The `autoselect` feature automatically selects and instantiates a credential store for you. It only works on Mac, Win, and *nix variants where you can access the Secret Service, or in Flatpak apps via the Secret portal.
 - The `all_stores` feature makes every credential store available. You will have to pick the one you want to use as the default.
-- All the other features enable specific credential stores. Pick the ones you want available, and then select one at runtime to use as the default.
+- All the other features enable specific credential stores. Pick the ones you want available, and then select one at runtime to use as the default (or let the crate select it for you).
 
 ## Upgrading from prior versions
 
-Clients who relied on the (default) behavior of prior versions to select their default credential store automagically will now have to specify the `autoselect` feature explicitly in their `keyring` dependency. (This includes clients who specified the `v1` feature explicitly; that feature is now called `autoselect`.)
+Clients who relied on the behavior of prior versions to select their default credential store automagically just need to specify features for their desired stores and then use `AutoEntry` as described above in the [usage section](#usage).
 
-Clients who were using the `cli` feature in version 4 should change that feature to be called `all_stores` or (better) explicitly specify the credential store features they want. These clients will have to update the code they use to load those credential stores, as the names and structure of the instantiation code has changed. See [this document](https://github.com/open-source-cooperative/keyring-rs/wiki/Keyring-Crate) for complete details and instructions.
+Clients who were using the `cli` feature in version 4 should change that feature to be called `all_stores` or (better) explicitly specify the credential store features they want. These clients can use `load_known_store` (or `load_known_store_with_configuration`) to load their stores. See [this document](https://github.com/open-source-cooperative/keyring-rs/wiki/Keyring-Crate) for complete details and instructions.
 
 ## History
 
