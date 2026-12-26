@@ -90,10 +90,10 @@ pub fn use_preferred_store_with_configuration_as_default(
 /// * On iOS, the preferred store is `protected`.
 /// * On Android, the preferred store is `android`.
 /// * On Windows, the preferred store is `windows`.
-/// * On bare Linux, preference order is `keyutils`, then `zsecret`, then `dsecret`.
-/// * On Flatpak Linux where the Flatpak settings allow access to Secret Service
-///   via the dbus, preference order is `zsecret` then `dsecret`.
-/// * On Flatpak Linux with no access to Secret Service, the preferred store is `portal`.
+/// * On Linux, `keyutils` is always the first preference. If it's not enabled:
+///   * On Linux without Flatpak, or Linux under Flatpak with access to Secret Service,
+///     the preferences are `zsecret` then `dsecret`.
+///   * On Linux under Flatpak with no access to Secret Service, the preference is `portal`.
 /// * On other *nix operating systems, preference order is `zsecret` then `dsecret`.
 /// * On all platforms, if none of the platform-specific stores are enabled, then
 ///   the preference order is `file` followed by `turso`.
