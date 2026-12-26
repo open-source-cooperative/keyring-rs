@@ -1,3 +1,5 @@
+# this is a library, not an app, so always build with latest
+Cargo.lock
 # don't check in .cargo directory because not every developer
 # uses it; the typical use is to enable cross-compiling.
 /.cargo/
