@@ -7,21 +7,16 @@ homepage = "https://github.com/open-source-cooperative/keyring-rs/wiki/Keyring"
 keywords = ["password", "credential", "secret", "keyring", "cross-platform"]
 license = "MIT OR Apache-2.0"
 name = "keyring"
-version = "5.0.0-alpha.1"
+version = "5.0.0-alpha.2"
 edition = "2024"
 rust-version = "1.89.0"
 exclude = [".github"]
 
 [features]
-legacy = [
-    "keychain",
-    "portal",
-    "windows",
-    "zsecret",
-]
 all_stores = [
     "android",
     "dsecret",
+    "file",
     "keychain",
     "keyutils",
     "portal",
@@ -33,9 +28,10 @@ all_stores = [
 ]
 android = ["android-native-keyring-store"]
 dsecret = ["dbus-secret-service-keyring-store"]
+file = ["dep:secret-file-keyring-store", "dep:zeroize", "dep:base85"]
 keychain = ["apple-native-keyring-store/keychain"]
 keyutils = ["linux-keyutils-keyring-store"]
-portal = ["secret-file-keyring-store", "zbus", "zeroize"]
+portal = ["file", "dep:zbus", "dep:ordered-stream", "dep:fastrand"]
 protected = ["apple-native-keyring-store/protected"]
 sample = ["keyring-core/sample"]
 turso = ["db-keystore"]
@@ -53,14 +49,12 @@ path = "examples/leak-test/main.rs"
 required-features = ["all_stores"]
 
 [[example]]
-name = "legacy"
-path = "examples/legacy/main.rs"
-required-features = ["legacy"]
+name = "autoselect"
+path = "examples/autoselect/main.rs"
 
 [[example]]
 name = "set-or-clear-three"
-path = "examples/set-or-clear-three.rs"
-required-features = ["legacy"]
+path = "examples/autoselect/set-or-clear-three.rs"
 
 [[example]]
 name = "unit-test"
@@ -74,31 +68,36 @@ keyring-core = "1.1"
 base64 = "0.23"
 clap = { version = "4", features = ["derive"] }
 fastrand = "2"
-rpassword = "7"
+rpassword = "8"
 rprompt = "2"
 zeroize = "1"
 
-[target.'cfg(all(target_pointer_width = "64", not(any(target_os = "ios", target_os = "android"))))'.dependencies]
+[target.'cfg(all(target_pointer_width = "64", not(target_os = "ios"), not(target_os = "android")))'.dependencies]
 db-keystore = { version = "0.6.0", default-features = false, optional = true }
 
 [target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
 apple-native-keyring-store = { version = "1", optional = true }
 
 [target.'cfg(target_os = "linux")'.dependencies]
+fastrand = { version = "2", optional = true }
 linux-keyutils-keyring-store = { version = "1", optional = true }
-secret-file-keyring-store = { version = "1", optional = true }
-zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api"], optional = true }
-zeroize = { version = "1", optional = true }
+zbus = { version = "6", features = ["default-rt", "proxy"], optional = true }
+ordered-stream = { version = "0.2", optional = true }
 
 [target.'cfg(all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android"))))'.dependencies]
 dbus-secret-service-keyring-store = { version = "1", features = ["crypto-rust", "vendored"], optional = true }
-zbus-secret-service-keyring-store = { version = "1", features = ["crypto-rust"], optional = true }
+zbus-secret-service-keyring-store = { version = "2", features = ["crypto-rust"], optional = true }
+
+[target.'cfg(unix)'.dependencies]
+secret-file-keyring-store = { version = "1", optional = true }
+base85 = { version = "2", optional = true }
+zeroize = { version = "1", optional = true }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 windows-native-keyring-store = { version = "1", optional = true }
 
 [target.'cfg(target_os = "android")'.dependencies]
-android-native-keyring-store = { version="1", optional = true }
+android-native-keyring-store = { version = "2", optional = true }
 
 [lints.rust]
 unreachable_pub = "warn"

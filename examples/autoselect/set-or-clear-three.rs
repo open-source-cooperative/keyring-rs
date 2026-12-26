@@ -1,5 +1,5 @@
 /*!
-Set or clear three credentials in the "platform-native" store.
+Set or clear three credentials in the preferred store.
 
 Invoke with no arguments for usage information.
 */
@@ -7,7 +7,7 @@ Invoke with no arguments for usage information.
 use std::env::args;
 use std::iter::repeat_with;
 
-use keyring::Entry;
+use keyring::AutoEntry as Entry;
 
 const USAGE: &str = "\
 usage: set-or-clear-three [prefix] operation
