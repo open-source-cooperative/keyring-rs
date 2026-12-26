@@ -138,7 +138,7 @@ pub fn load_keyutils(config: &HashMap<&str, &str>) -> Result<Arc<CredentialStore
 /// be specified via OS vars named `KEYRING_FILE_SECRET` and `KEYRING_FILE_PATH`.
 #[allow(unused_variables)]
 pub fn load_file(config: &HashMap<&str, &str>) -> Result<Arc<CredentialStore>> {
-    #[cfg(all(feature = "file", unix))]
+    #[cfg(feature = "file")]
     {
         use zeroize::Zeroizing;
         let mut secret = Zeroizing::new(String::new());
@@ -179,12 +179,8 @@ pub fn load_file(config: &HashMap<&str, &str>) -> Result<Arc<CredentialStore>> {
             ))
         }
     }
-    #[cfg(not(all(feature = "file", unix)))]
-    {
-        #[cfg(not(feature = "file"))]
-        feature_failure("file")?;
-        platform_failure("unix")
-    }
+    #[cfg(not(feature = "file"))]
+    feature_failure("file")
 }
 
 /// Use an encrypted file whose key comes from the XDG Secret portal.
