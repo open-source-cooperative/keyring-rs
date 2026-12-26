@@ -74,7 +74,7 @@ keyring-core = "1.1"
 base64 = "0.23"
 clap = { version = "4", features = ["derive"] }
 fastrand = "2"
-rpassword = "7"
+rpassword = "8"
 rprompt = "2"
 zeroize = "1"
 
