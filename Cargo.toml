@@ -62,10 +62,7 @@ path = "examples/unit-test/main.rs"
 required-features = ["all_stores"]
 
 [dependencies]
-base85 = { version = "2", optional = true }
 keyring-core = "1.1"
-secret-file-keyring-store = { version = "1", optional = true }
-zeroize = { version = "1", optional = true }
 
 [dev-dependencies]
 base64 = "0.23"
@@ -90,6 +87,11 @@ ordered-stream = { version = "0.2", optional = true }
 [target.'cfg(all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android"))))'.dependencies]
 dbus-secret-service-keyring-store = { version = "1", features = ["crypto-rust", "vendored"], optional = true }
 zbus-secret-service-keyring-store = { version = "2", features = ["crypto-rust"], optional = true }
+
+[target.'cfg(unix)'.dependencies]
+secret-file-keyring-store = { version = "1", optional = true }
+base85 = { version = "2", optional = true }
+zeroize = { version = "1", optional = true }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 windows-native-keyring-store = { version = "1", optional = true }
