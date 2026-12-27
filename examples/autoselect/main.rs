@@ -1,4 +1,4 @@
-use keyring::{Entry, Result};
+use keyring::{AutoEntry as Entry, Result};
 
 fn main() -> Result<()> {
     let entry = Entry::new("my-service", "my-name")?;

@@ -7,9 +7,9 @@ use clap::{Args, Parser};
 use std::collections::HashMap;
 
 use keyring::{
-    Entry, Error, Result, get_default_store, get_platform_native_known_store_name,
-    unset_default_store, use_known_store_as_default, use_known_store_with_configuration_as_default,
-    use_platform_native_store_as_default,
+    Entry, Error, Result, get_default_store, get_preferred_store_name, unset_default_store,
+    use_known_store_as_default, use_known_store_with_configuration_as_default,
+    use_preferred_store_as_default,
 };
 
 fn main() {
@@ -105,13 +105,13 @@ fn set_store(args: &Cli) {
             print_attributes(modifiers.as_ref().unwrap());
         }
     } else {
-        use_platform_native_store_as_default().unwrap_or_else(|err| {
+        use_preferred_store_as_default().unwrap_or_else(|err| {
             println!("{err}");
             std::process::exit(1);
         });
         println!(
             "Using the {} credential store",
-            get_platform_native_known_store_name().unwrap()
+            get_preferred_store_name().unwrap()
         )
     }
 }
