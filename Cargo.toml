@@ -7,25 +7,12 @@ homepage = "https://github.com/open-source-cooperative/keyring-rs/wiki/Keyring"
 keywords = ["password", "credential", "secret", "keyring", "cross-platform"]
 license = "MIT OR Apache-2.0"
 name = "keyring"
-version = "5.0.0-alpha.2"
+version = "5.0.0-beta.1"
 edition = "2024"
 rust-version = "1.89.0"
 exclude = [".github"]
 
 [features]
-all_stores = [
-    "android",
-    "dsecret",
-    "file",
-    "keychain",
-    "keyutils",
-    "portal",
-    "protected",
-    "sample",
-    "turso",
-    "windows",
-    "zsecret",
-]
 android = ["android-native-keyring-store"]
 dsecret = ["dbus-secret-service-keyring-store"]
 file = ["dep:secret-file-keyring-store", "dep:zeroize", "dep:base85"]
@@ -41,12 +28,10 @@ zsecret = ["zbus-secret-service-keyring-store"]
 [[example]]
 name = "keyring-cli"
 path = "examples/cli/main.rs"
-required-features = ["all_stores"]
 
 [[example]]
 name = "leak-test"
 path = "examples/leak-test/main.rs"
-required-features = ["all_stores"]
 
 [[example]]
 name = "autoselect"
@@ -59,7 +44,6 @@ path = "examples/autoselect/set-or-clear-three.rs"
 [[example]]
 name = "unit-test"
 path = "examples/unit-test/main.rs"
-required-features = ["all_stores"]
 
 [dependencies]
 base85 = { version = "2", optional = true }
