@@ -70,6 +70,22 @@ impl AutoEntry {
         }
     }
 
+    pub fn new_with_modifiers(
+        service: &str,
+        username: &str,
+        modifiers: &HashMap<&str, &str>,
+    ) -> Result<Self> {
+        match ensure_default_store() {
+            Ok(store) => {
+                let inner = keyring_core::Entry::new_in_store_with_modifiers(
+                    &store, service, username, modifiers,
+                )?;
+                Ok(Self { inner })
+            }
+            Err(e) => Err(e),
+        }
+    }
+
     /// Set the password for this entry.
     ///
     /// See [keyring_core::Entry::set_password] for details.
