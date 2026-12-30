@@ -68,30 +68,17 @@ pub fn load_keychain(config: &HashMap<&str, &str>) -> Result<Arc<CredentialStore
 
 /// Use the iOS/macOS Protected Data store.
 ///
-/// NOTE: macOS apps without a provisioning profile cannot use the protected store.
-/// Because an app cannot check itself for a provisioning profile, we use whether the app
-/// is sandboxed as a proxy for this (by checking whether the `APP_SANDBOX_CONTAINER_ID`
-/// is defined as an environment variable).
-///
-/// Note that it is possible for apps to be sandboxed without a provisioning profile, in
-/// which case this function will instantiate a store successfully, but all attempts to
-/// read or write credentials will fail.
+/// NOTE: macOS apps without a provisioning profile cannot use the protected store. This
+/// function will instantiate a store successfully in such cases, but all attempts to read
+/// or write credentials will fail with a platform error whose contained error is
+/// `errSecMissingEntitlement` (-34018) and whose description is "A required entitlement
+/// is not present."
 ///
 /// Fails with a `NotSupportedByStore` error if the `protected` feature
 /// is not defined or this is not a supported platform.
 #[allow(unused_variables)]
 pub fn load_protected(config: &HashMap<&str, &str>) -> Result<Arc<CredentialStore>> {
-    #[cfg(all(feature = "protected", target_os = "macos"))]
-    if std::env::var("APP_SANDBOX_CONTAINER_ID").is_ok() {
-        use apple_native_keyring_store::protected::Store;
-        let store: Arc<CredentialStore> = Store::new_with_configuration(config)?;
-        Ok(store)
-    } else {
-        Err(Error::NotSupportedByStore(
-            "The macOS Protected Data store requires a provisioning profile".to_string(),
-        ))
-    }
-    #[cfg(all(feature = "protected", target_os = "ios"))]
+    #[cfg(all(feature = "protected", any(target_os = "macos", target_os = "ios")))]
     {
         use apple_native_keyring_store::protected::Store;
         let store: Arc<CredentialStore> = Store::new_with_configuration(config)?;
