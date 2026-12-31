@@ -13,17 +13,17 @@ rust-version = "1.89.0"
 exclude = [".github"]
 
 [features]
-android = ["android-native-keyring-store"]
-dsecret = ["dbus-secret-service-keyring-store"]
+android = ["dep:android-native-keyring-store"]
+dsecret = ["dep:dbus-secret-service-keyring-store"]
 file = ["dep:secret-file-keyring-store", "dep:zeroize", "dep:base85"]
-keychain = ["apple-native-keyring-store/keychain"]
+keychain = ["dep:apple-native-keyring-store", "apple-native-keyring-store/keychain"]
 keyutils = ["linux-keyutils-keyring-store"]
 portal = ["file", "dep:zbus", "dep:ordered-stream", "dep:fastrand"]
-protected = ["apple-native-keyring-store/protected"]
+protected = ["dep:apple-native-keyring-store", "apple-native-keyring-store/protected"]
 sample = ["keyring-core/sample"]
-turso = ["db-keystore"]
-windows = ["windows-native-keyring-store"]
-zsecret = ["zbus-secret-service-keyring-store"]
+turso = ["dep:db-keystore"]
+windows = ["dep:windows-native-keyring-store"]
+zsecret = ["dep:zbus-secret-service-keyring-store"]
 
 [[example]]
 name = "keyring-cli"
@@ -83,14 +83,3 @@ android-native-keyring-store = { version = "2", optional = true }
 
 [lints.rust]
 unreachable_pub = "warn"
-
-[package.metadata.docs.rs]
-all-features = true
-targets = [
-    "x86_64-unknown-linux-gnu",
-    "x86_64-pc-windows-gnu",
-    "x86_64-linux-android",
-    "x86_64-unknown-freebsd",
-    "aarch64-apple-darwin",
-    "aarch64-apple-ios"
-]

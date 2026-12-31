@@ -1,25 +1,27 @@
 /*!
 Connections to the "known" keyring stores.
 
-For each known credential store/feature,
-this module defines a `load_...` function which
-instantiates that store.
+For each known credential store/feature, this module defines a `load_...` function which
+instantiates and returns that store, where `...` is the name of the feature for that
+store.
 
 As developers make new credential store modules available, they are encouraged to
 submit a pull request that adds a connection here for their module. It should do the
 following:
 
-* Add a `load_...` function for the new store to this module.
-* Add a short, lowercase name for the store
-  to [super::KNOWN_STORES] (in alphabetical order).
-* Add that name as a feature in Cargo.toml (in alphabetical order),
-  and have it enable the proper dependency.
-* Add the new feature to the `all_stores` feature.
-* Add a branch to [super::load_known_store_with_configuration] to load the new store.
-* Add code to [super::use_preferred_store_with_configuration_as_default]
-  to make the store available on the appropriate platforms.
+* Add the appropriate, optional dependency for your store to `Cargo.toml`. Be sure to
+  include platform conditionalization if required for your dependency.
+* Add a new feature with a short, lowercase name for your store to `Cargo.toml`.
+  The new feature should enable the appropriate dependency.
+* Add your new feature name to the [KNOWN_STORES](super::KNOWN_STORES) list.
+* Add a `load_...` function for your store to this module. (Replace the ... with the
+  name of your store.)
+* Add code to [super::get_preferred_store_name] in `lib.rs`
+  to make your store available on the appropriate platforms. Be sure to make
+  your new store last in the existing priority logic. (If you think it should
+  be higher, contact the maintainers.)
 
-Be sure to run the `unit-test` and `leak-test` examples on your store
+More complete instructions may be foundBe sure to run the `unit-test` and `leak-test` examples on your store
 to make sure they work before you submit your PR. Also try using your
 store in the `CLI` example.
  */
@@ -298,7 +300,7 @@ pub fn load_android(config: &HashMap<&str, &str>) -> Result<Arc<CredentialStore>
 #[allow(unused_variables)]
 pub fn load_turso(config: &HashMap<&str, &str>) -> Result<Arc<CredentialStore>> {
     #[cfg(all(
-        feature = "db-keystore",
+        feature = "turso",
         not(any(target_os = "ios", target_os = "android")),
         target_pointer_width = "64",
     ))]
@@ -308,7 +310,7 @@ pub fn load_turso(config: &HashMap<&str, &str>) -> Result<Arc<CredentialStore>> 
         Ok(store)
     }
     #[cfg(not(all(
-        feature = "db-keystore",
+        feature = "turso",
         not(any(target_os = "ios", target_os = "android")),
         target_pointer_width = "64",
     )))]
