@@ -17,4 +17,4 @@ cargo build --all-features --example unit-test || exit 1
 echo "Build autoselect examples"
 cargo build --example autoselect --example set-or-clear-three || exit 1
 echo "Rust doc"
-cargo doc --no-deps || exit 1
+env RUSTDOCFLAGS="-D warnings -D missing_docs" cargo doc --no-deps || exit 1
