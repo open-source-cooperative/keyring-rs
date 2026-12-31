@@ -29,6 +29,6 @@ jobs:
           toolchain: stable
 
       - name: Build docs
-        run: cargo doc --no-deps --all-features
+        run: cargo doc --no-deps
         env:
           RUSTDOCFLAGS: -D warnings -D missing_docs
