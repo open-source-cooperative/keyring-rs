@@ -42,11 +42,11 @@ jobs:
       - name: Build lib
         run: cargo build --lib --all-features --verbose
 
-      - name: Build all_stores examples
+      - name: Build Entry examples
         run: cargo build --all-features --example unit-test --verbose
 
-      - name: Build autoselect examples
-        run: cargo build --example autoselect --example set-or-clear-three --verbose
+      - name: Build AutoEntry examples
+        run: cargo build --features keychain,windows,portal,zsecret --example autoselect --example set-or-clear-three --verbose
 
       - name: Install and start gnome-keyring
         if: matrix.os == 'ubuntu-latest'

@@ -36,6 +36,7 @@ path = "examples/leak-test/main.rs"
 [[example]]
 name = "autoselect"
 path = "examples/autoselect/main.rs"
+required-features = ["keychain", "windows", "portal", "zsecret"]
 
 [[example]]
 name = "set-or-clear-three"
