@@ -43,7 +43,7 @@ jobs:
         run: cargo build --lib --all-features --verbose
 
       - name: Build all_stores examples
-        run: cargo build --features all_stores --example unit-test --verbose
+        run: cargo build --all-features --example unit-test --verbose
 
       - name: Build autoselect examples
         run: cargo build --example autoselect --example set-or-clear-three --verbose
@@ -64,7 +64,7 @@ jobs:
 
       - name: Build and run cli
         if: matrix.os == 'ubuntu-latest' || matrix.os == 'macos-latest' || matrix.os == 'windows-latest'
-        run: cargo run --features all_stores --example keyring-cli --verbose -- info
+        run: cargo run --all-features --example keyring-cli --verbose -- info
 
       - name: Build iOS
         if: matrix.os == 'macos-latest'

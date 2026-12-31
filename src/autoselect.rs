@@ -51,8 +51,10 @@ pub struct AutoEntry {
 }
 
 impl AutoEntry {
-    /// Create a new entry in the default credential store, initializing it if necessary
-    /// to the preferred store for this platform (see [ensure_default_store]).
+    /// Create a new entry in the default credential store.
+    ///
+    /// If a default credential store has not yet been set, it will be set to the
+    /// preferred store for this platform (see [ensure_default_store]).
     ///
     /// For details about the service and username arguments, see the
     /// [Keyring wiki](https://github.com/open-source-cooperative/keyring-rs/wiki/Keyring).
@@ -64,6 +66,33 @@ impl AutoEntry {
         match ensure_default_store() {
             Ok(store) => {
                 let inner = keyring_core::Entry::new_in_store(&store, service, username)?;
+                Ok(Self { inner })
+            }
+            Err(e) => Err(e),
+        }
+    }
+
+    /// Create a new entry with the given modifiers in the default credential store.
+    ///
+    /// If a default credential store has not yet been set, it will be set to the
+    /// preferred store for this platform (see [ensure_default_store]).
+    ///
+    /// For details about the `service`, `username`, and `modifiers` arguments, see the
+    /// [Keyring wiki](https://github.com/open-source-cooperative/keyring-rs/wiki/Keyring).
+    ///
+    /// For details about possible errors, see [keyring_core::Entry::new_with_modifiers].
+    /// If you get a [NoDefaultStore](keyring-core::Error::NoDefaultStore) error, it means
+    /// that there are no known stores available for this platform.
+    pub fn new_with_modifiers(
+        service: &str,
+        username: &str,
+        modifiers: &HashMap<&str, &str>,
+    ) -> Result<Self> {
+        match ensure_default_store() {
+            Ok(store) => {
+                let inner = keyring_core::Entry::new_in_store_with_modifiers(
+                    &store, service, username, modifiers,
+                )?;
                 Ok(Self { inner })
             }
             Err(e) => Err(e),

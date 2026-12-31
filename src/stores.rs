@@ -1,27 +1,14 @@
 /*!
 Connections to the "known" keyring stores.
 
-For each known credential store/feature,
-this module defines a `load_...` function which
-instantiates that store.
+For each known credential store/feature, this module defines a `load_...` function which
+instantiates and returns that store, where `...` is the name of the feature for that
+store.
 
-As developers make new credential store modules available, they are encouraged to
-submit a pull request that adds a connection here for their module. It should do the
-following:
-
-* Add a `load_...` function for the new store to this module.
-* Add a short, lowercase name for the store
-  to [super::KNOWN_STORES] (in alphabetical order).
-* Add that name as a feature in Cargo.toml (in alphabetical order),
-  and have it enable the proper dependency.
-* Add the new feature to the `all_stores` feature.
-* Add a branch to [super::load_known_store_with_configuration] to load the new store.
-* Add code to [super::use_preferred_store_with_configuration_as_default]
-  to make the store available on the appropriate platforms.
-
-Be sure to run the `unit-test` and `leak-test` examples on your store
-to make sure they work before you submit your PR. Also try using your
-store in the `CLI` example.
+As developers make new credential store modules available, they are encouraged to submit a
+pull request that adds a connection here for their module. See [this
+document](https://github.com/open-source-cooperative/keyring-rs/wiki/Keyring-Crate) for
+complete details and instructions.
  */
 
 use std::collections::HashMap;
@@ -68,30 +55,17 @@ pub fn load_keychain(config: &HashMap<&str, &str>) -> Result<Arc<CredentialStore
 
 /// Use the iOS/macOS Protected Data store.
 ///
-/// NOTE: macOS apps without a provisioning profile cannot use the protected store.
-/// Because an app cannot check itself for a provisioning profile, we use whether the app
-/// is sandboxed as a proxy for this (by checking whether the `APP_SANDBOX_CONTAINER_ID`
-/// is defined as an environment variable).
-///
-/// Note that it is possible for apps to be sandboxed without a provisioning profile, in
-/// which case this function will instantiate a store successfully, but all attempts to
-/// read or write credentials will fail.
+/// NOTE: macOS apps without a provisioning profile cannot use the protected store. This
+/// function will instantiate a store successfully in such cases, but all attempts to read
+/// or write credentials will fail with a platform error whose contained error is
+/// `errSecMissingEntitlement` (-34018) and whose description is "A required entitlement
+/// is not present."
 ///
 /// Fails with a `NotSupportedByStore` error if the `protected` feature
 /// is not defined or this is not a supported platform.
 #[allow(unused_variables)]
 pub fn load_protected(config: &HashMap<&str, &str>) -> Result<Arc<CredentialStore>> {
-    #[cfg(all(feature = "protected", target_os = "macos"))]
-    if std::env::var("APP_SANDBOX_CONTAINER_ID").is_ok() {
-        use apple_native_keyring_store::protected::Store;
-        let store: Arc<CredentialStore> = Store::new_with_configuration(config)?;
-        Ok(store)
-    } else {
-        Err(Error::NotSupportedByStore(
-            "The macOS Protected Data store requires a provisioning profile".to_string(),
-        ))
-    }
-    #[cfg(all(feature = "protected", target_os = "ios"))]
+    #[cfg(all(feature = "protected", any(target_os = "macos", target_os = "ios")))]
     {
         use apple_native_keyring_store::protected::Store;
         let store: Arc<CredentialStore> = Store::new_with_configuration(config)?;
@@ -311,7 +285,7 @@ pub fn load_android(config: &HashMap<&str, &str>) -> Result<Arc<CredentialStore>
 #[allow(unused_variables)]
 pub fn load_turso(config: &HashMap<&str, &str>) -> Result<Arc<CredentialStore>> {
     #[cfg(all(
-        feature = "db-keystore",
+        feature = "turso",
         not(any(target_os = "ios", target_os = "android")),
         target_pointer_width = "64",
     ))]
@@ -321,7 +295,7 @@ pub fn load_turso(config: &HashMap<&str, &str>) -> Result<Arc<CredentialStore>> 
         Ok(store)
     }
     #[cfg(not(all(
-        feature = "db-keystore",
+        feature = "turso",
         not(any(target_os = "ios", target_os = "android")),
         target_pointer_width = "64",
     )))]
