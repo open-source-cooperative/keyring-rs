@@ -3,7 +3,7 @@
 [![build](https://github.com/open-source-cooperative/keyring-rs/actions/workflows/ci.yaml/badge.svg)](https://github.com/open-source-cooperative/keyring-rs/actions) [![codecov](https://codecov.io/gh/open-source-cooperative/keyring-rs/graph/badge.svg)](https://codecov.io/gh/open-source-cooperative/keyring-rs)
 [![dependencies](https://deps.rs/repo/github/open-source-cooperative/keyring-rs/status.svg)](https://deps.rs/repo/github/open-source-cooperative/keyring-rs)
 [![crates.io](https://img.shields.io/crates/v/keyring.svg)](https://crates.io/crates/keyring)
-[![docs.rs](https://docs.rs/keyring/badge.svg)](https://docs.rs/keyring)
+[![docs.rs](https://img.shields.io/docsrs/keyring/latest)](https://docs.rs/keyring)
 
 This crate provides client applications with easy access to the [Rust keyring ecosystem](https://github.com/open-source-cooperative/keyring-rs/wiki/Keyring). Complete documentation may be found [in this document](https://github.com/open-source-cooperative/keyring-rs/wiki/Keyring-Crate).
 
