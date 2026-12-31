@@ -5,25 +5,10 @@ For each known credential store/feature, this module defines a `load_...` functi
 instantiates and returns that store, where `...` is the name of the feature for that
 store.
 
-As developers make new credential store modules available, they are encouraged to
-submit a pull request that adds a connection here for their module. It should do the
-following:
-
-* Add the appropriate, optional dependency for your store to `Cargo.toml`. Be sure to
-  include platform conditionalization if required for your dependency.
-* Add a new feature with a short, lowercase name for your store to `Cargo.toml`.
-  The new feature should enable the appropriate dependency.
-* Add your new feature name to the [KNOWN_STORES](super::KNOWN_STORES) list.
-* Add a `load_...` function for your store to this module. (Replace the ... with the
-  name of your store.)
-* Add code to [super::get_preferred_store_name] in `lib.rs`
-  to make your store available on the appropriate platforms. Be sure to make
-  your new store last in the existing priority logic. (If you think it should
-  be higher, contact the maintainers.)
-
-More complete instructions may be foundBe sure to run the `unit-test` and `leak-test` examples on your store
-to make sure they work before you submit your PR. Also try using your
-store in the `CLI` example.
+As developers make new credential store modules available, they are encouraged to submit a
+pull request that adds a connection here for their module. See [this
+document](https://github.com/open-source-cooperative/keyring-rs/wiki/Keyring-Crate) for
+complete details and instructions.
  */
 
 use std::collections::HashMap;
